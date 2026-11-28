@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.model.Cliente;
 import br.com.projeto.contabilidade.repository.ArquivoRepository;
@@ -36,7 +37,7 @@ public class ClienteService {
 
     public Cliente listarCliente(Long id) {
         return clienteRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente não encontrado"));
     }
 
     public Cliente salvarCliente(Cliente cliente) {

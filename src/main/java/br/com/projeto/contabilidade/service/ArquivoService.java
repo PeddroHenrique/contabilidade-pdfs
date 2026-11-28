@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.repository.ArquivoRepository;
 import java.io.IOException;
@@ -33,7 +34,7 @@ public class ArquivoService {
 
     public Arquivo listarArquivoPorId(Long id) {
         return arquivoRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Arquivo não encontrado"));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Arquivo não encontrado"));
     }
     
     public Page<Arquivo> listarArquivosPaginacao(Pageable pageable) {
@@ -57,8 +58,7 @@ public class ArquivoService {
 
         if (arquivo.getId() != null) {
             if (!file.isEmpty()) {
-                Arquivo arquivoExistente = arquivoRepository.findById(arquivo.getId())
-                        .orElseThrow(() -> new RuntimeException("Arquivo não encontrado"));
+                Arquivo arquivoExistente = listarArquivoPorId(arquivo.getId());
                 Files.deleteIfExists(Paths.get(arquivoExistente.getCaminhoArquivo()));
             }
         }
@@ -77,8 +77,7 @@ public class ArquivoService {
     }
 
     public void deletarArquivo(Long id) throws IOException {
-        Arquivo arquivoExistente = arquivoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Arquivo não encontrado"));
+        Arquivo arquivoExistente = listarArquivoPorId(id);
 
         Files.deleteIfExists(Paths.get(arquivoExistente.getCaminhoArquivo()));
 

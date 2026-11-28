@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.model.Cliente;
 import br.com.projeto.contabilidade.repository.ArquivoRepository;
@@ -115,7 +116,7 @@ class ArquivoServiceTest {
         when(arquivoRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> arquivoService.listarArquivoPorId(1L))
-                .isInstanceOf(NoSuchElementException.class)
+                .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessage("Arquivo não encontrado");
     }
 
@@ -214,7 +215,7 @@ class ArquivoServiceTest {
 
         assertThatThrownBy(() ->
                 arquivoService.salvarArquivo(mockMultipartFile, arquivo)
-        ).isInstanceOf(RuntimeException.class)
+        ).isInstanceOf(RecursoNaoEncontradoException.class)
         .hasMessage("Arquivo não encontrado");
     }
 
@@ -245,7 +246,7 @@ class ArquivoServiceTest {
         when(arquivoRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> arquivoService.deletarArquivo(999L))
-                .isInstanceOf(RuntimeException.class)
+                .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessage("Arquivo não encontrado");
 
         verify(arquivoRepository).findById(999L);
