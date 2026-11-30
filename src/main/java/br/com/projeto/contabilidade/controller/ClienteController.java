@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
 import java.io.IOException;
 
 @Controller
@@ -51,7 +53,7 @@ public class ClienteController {
     }
 
     @PostMapping
-    public String salvarClientes(@ModelAttribute("cliente") Cliente cliente) {
+    public String salvarClientes(@ModelAttribute("cliente") Cliente cliente, RedirectAttributes redirectAttributes) {
         if (cliente.getId() != null) {
             Cliente clienteExistente = clienteService.listarCliente(cliente.getId());
             clienteExistente.setNome(cliente.getNome());
@@ -59,6 +61,7 @@ public class ClienteController {
         } else {
             clienteService.salvarCliente(cliente);
         }
+        redirectAttributes.addFlashAttribute("sucesso", "Cliente salvo com sucesso.");
         return "redirect:/clientes";
     }
 
@@ -79,11 +82,13 @@ public class ClienteController {
     }
 
     @PostMapping("/{id}/excluir")
-    public String deletarCliente(@PathVariable("id") Long id) {
+    public String deletarCliente(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
             clienteService.deletarCliente(id);
+            redirectAttributes.addFlashAttribute("sucesso", "Cliente excluído com sucesso.");
         } catch (IOException e) {
             log.error("Erro ao excluir os arquivos do cliente de id {}", id, e);
+            redirectAttributes.addFlashAttribute("erro", "Não foi possível excluir o cliente. Tente novamente.");
         }
         return "redirect:/clientes";
     }

@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.thymeleaf.util.StringUtils;
 
 @Controller
@@ -72,12 +73,14 @@ public class ArquivoController {
 
     @PostMapping
     public String salvarArquivos(@ModelAttribute("arquivo") Arquivo arquivo,
-            @RequestParam("file") MultipartFile file,
-            Model model) {
+                                 @RequestParam("file") MultipartFile file,
+                                 RedirectAttributes redirectAttributes) {
         try {
             arquivoService.salvarArquivo(file, arquivo);
+            redirectAttributes.addFlashAttribute("sucesso", "Arquivo salvo com sucesso.");
         } catch (IOException e) {
             log.error("Erro ao salvar o arquivo {}", file.getOriginalFilename(), e);
+            redirectAttributes.addFlashAttribute("erro", "Não foi possível salvar o arquivo. Tente novamente.");
         }
         return "redirect:/arquivos";
     }
@@ -101,11 +104,13 @@ public class ArquivoController {
 
     @PostMapping("/{id}/excluir")
     public String deletarArquivos(@PathVariable("id") Long id,
-            Model model) {
+            RedirectAttributes redirectAttributes) {
         try {
             arquivoService.deletarArquivo(id);
+            redirectAttributes.addFlashAttribute("sucesso", "Arquivo excluído com sucesso.");
         } catch (IOException e) {
             log.error("Erro ao excluir o arquivo de id {}", id, e);
+            redirectAttributes.addFlashAttribute("erro", "Não foi possível excluir o arquivo. Tente novamente.");
         }
         return "redirect:/arquivos";
     }
