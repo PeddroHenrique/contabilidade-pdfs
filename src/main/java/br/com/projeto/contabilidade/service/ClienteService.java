@@ -14,7 +14,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Transactional(readOnly = true)
 @Service
 public class ClienteService {
 
@@ -40,10 +42,12 @@ public class ClienteService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente não encontrado"));
     }
 
+    @Transactional
     public Cliente salvarCliente(Cliente cliente) {
         return clienteRepository.save(cliente);
     }
 
+    @Transactional
     public void deletarCliente(Long id) throws IOException {
         List<Arquivo> arquivos = arquivoRepository.findAllByClienteId(id);
 
