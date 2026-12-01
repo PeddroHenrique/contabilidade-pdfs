@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.model.Cliente;
 import br.com.projeto.contabilidade.repository.ArquivoRepository;
@@ -106,7 +107,7 @@ class ClienteServiceTest {
 
         // act assert
         assertThatThrownBy(() -> clienteService.listarCliente(999L))
-                .isInstanceOf(RuntimeException.class)
+                .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessage("Cliente não encontrado");
     }
 

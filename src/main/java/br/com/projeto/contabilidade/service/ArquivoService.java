@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.repository.ArquivoRepository;
 import java.io.IOException;
@@ -7,13 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
-import java.util.NoSuchElementException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+@Transactional(readOnly = true)
 @Service
 public class ArquivoService {
 
@@ -33,7 +35,7 @@ public class ArquivoService {
 
     public Arquivo listarArquivoPorId(Long id) {
         return arquivoRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Arquivo não encontrado"));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Arquivo não encontrado"));
     }
     
     public Page<Arquivo> listarArquivosPaginacao(Pageable pageable) {
@@ -44,23 +46,37 @@ public class ArquivoService {
         return arquivoRepository.findByClienteNomeOrderByIdDesc(nome, pageable);
     }
 
-    public void salvarArquivo(MultipartFile file, Arquivo arquivo) throws IOException {
+    @Transactional
+    public void salvarArquivo(MultipartFile file, Arquivo dados) throws IOException {
+        boolean temPdfNovo = file != null && !file.isEmpty();
+
+        Arquivo arquivo;
+        if (dados.getId() == null) {
+            if (!temPdfNovo) {
+                throw new IllegalArgumentException("Arquivo não pode ser nulo ou vazio");
+            }
+            arquivo = dados;
+        } else {
+            // edição: parte do registro salvo no banco, e não de campos escondidos do formulário
+            arquivo = listarArquivoPorId(dados.getId());
+            arquivo.setApelidoArquivo(dados.getApelidoArquivo());
+            arquivo.setCliente(dados.getCliente());
+        }
+
+        if (!temPdfNovo) {
+            // só os dados mudaram: o PDF que já estava salvo continua o mesmo
+            arquivoRepository.save(arquivo);
+            return;
+        }
+
+        // um PDF novo substitui o antigo
+        if (arquivo.getCaminhoArquivo() != null) {
+            Files.deleteIfExists(Paths.get(arquivo.getCaminhoArquivo()));
+        }
         // verifica se o diretório existe, se não, cria
         Path uploadPath = Paths.get(uploadDir);
         if (!Files.exists(uploadPath)) {
             Files.createDirectories(uploadPath);
-        }
-
-        if (file == null && arquivo.getId() == null) {
-            throw new RuntimeException("Arquivo não pode ser nulo ou vazio");
-        }
-
-        if (arquivo.getId() != null) {
-            if (!file.isEmpty()) {
-                Arquivo arquivoExistente = arquivoRepository.findById(arquivo.getId())
-                        .orElseThrow(() -> new RuntimeException("Arquivo não encontrado"));
-                Files.deleteIfExists(Paths.get(arquivoExistente.getCaminhoArquivo()));
-            }
         }
 
         // gera um nome único
@@ -72,13 +88,12 @@ public class ArquivoService {
         arquivo.setCaminhoArquivo(filePath.toString());
         arquivo.setNomeArquivo(file.getOriginalFilename());
 
-
         arquivoRepository.save(arquivo);
     }
 
+    @Transactional
     public void deletarArquivo(Long id) throws IOException {
-        Arquivo arquivoExistente = arquivoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Arquivo não encontrado"));
+        Arquivo arquivoExistente = listarArquivoPorId(id);
 
         Files.deleteIfExists(Paths.get(arquivoExistente.getCaminhoArquivo()));
 

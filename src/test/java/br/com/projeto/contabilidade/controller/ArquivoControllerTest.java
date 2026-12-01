@@ -21,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.ui.Model;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -56,6 +57,7 @@ class ArquivoControllerTest {
     @InjectMocks
     private ArquivoController arquivoController;
 
+    private RedirectAttributesModelMap redirectAttributes;
     private Cliente cliente;
     private List<Cliente> clientes;
     private Arquivo arquivo;
@@ -78,6 +80,8 @@ class ArquivoControllerTest {
 
         arquivos = Arrays.asList(arquivo);
         arquivosPage = new PageImpl<>(arquivos);
+
+        redirectAttributes = new RedirectAttributesModelMap();
     }
 
     @Test
@@ -134,9 +138,11 @@ class ArquivoControllerTest {
     void salvarArquivos_semExcecao() throws IOException {
         doNothing().when(arquivoService).salvarArquivo(any(MultipartFile.class), any(Arquivo.class));
 
-        String viewName = arquivoController.salvarArquivos(arquivo, file, model);
+        String viewName = arquivoController.salvarArquivos(arquivo, file, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/arquivos");
+        assertThat(redirectAttributes.getFlashAttributes().get("sucesso"))
+                .isEqualTo("Arquivo salvo com sucesso.");
         verify(arquivoService).salvarArquivo(file, arquivo);
     }
 
@@ -146,12 +152,12 @@ class ArquivoControllerTest {
         doThrow(new IOException()).when(arquivoService)
                 .salvarArquivo(any(MultipartFile.class), any(Arquivo.class));
 
-        String viewName = arquivoController.salvarArquivos(arquivo, file, model);
+        String viewName = arquivoController.salvarArquivos(arquivo, file, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/arquivos");
         verify(arquivoService, times(1)).salvarArquivo(file, arquivo);
-        assertThatThrownBy(() -> arquivoService.salvarArquivo(file, arquivo))
-                .isInstanceOf(IOException.class);
+        assertThat(redirectAttributes.getFlashAttributes().get("erro"))
+                .isEqualTo("Não foi possível salvar o arquivo. Tente novamente.");
 
     }
 
@@ -186,9 +192,11 @@ class ArquivoControllerTest {
     void deletarArquivos_semExcecao() throws IOException {
         doNothing().when(arquivoService).deletarArquivo(anyLong());
 
-        String viewName = arquivoController.deletarArquivos(1L, model);
+        String viewName = arquivoController.deletarArquivos(1L, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/arquivos");
+        assertThat(redirectAttributes.getFlashAttributes().get("sucesso"))
+                .isEqualTo("Arquivo excluído com sucesso.");
         verify(arquivoService).deletarArquivo(1L);
     }
 
@@ -198,11 +206,11 @@ class ArquivoControllerTest {
         doThrow(IOException.class).when(arquivoService)
                 .deletarArquivo(anyLong());
 
-        String viewName = arquivoController.deletarArquivos(1L, model);
+        String viewName = arquivoController.deletarArquivos(1L, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/arquivos");
-        assertThatThrownBy(() -> arquivoService.deletarArquivo(1L))
-                .isInstanceOf(IOException.class);
+        assertThat(redirectAttributes.getFlashAttributes().get("erro"))
+                .isEqualTo("Não foi possível excluir o arquivo. Tente novamente.");
     }
 
     @Test

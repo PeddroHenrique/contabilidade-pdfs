@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.ui.Model;
+import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -34,6 +35,7 @@ class ClienteControllerTest {
     @InjectMocks
     private ClienteController clienteController;
 
+    private RedirectAttributesModelMap redirectAttributes;
     private Cliente cliente;
     private List<Cliente> clientes;
     private Page<Cliente> clientesPage;
@@ -47,6 +49,8 @@ class ClienteControllerTest {
 
         clientes = Arrays.asList(cliente);
         clientesPage = new PageImpl<>(clientes);
+
+        redirectAttributes = new RedirectAttributesModelMap();
     }
 
     @Test
@@ -81,7 +85,7 @@ class ClienteControllerTest {
         novoCliente.setNome("Novo Cliente");
         when(clienteService.salvarCliente(any(Cliente.class))).thenReturn(novoCliente);
 
-        String viewName = clienteController.salvarClientes(novoCliente);
+        String viewName = clienteController.salvarClientes(novoCliente, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/clientes");
         verify(clienteService).salvarCliente(novoCliente);
@@ -93,9 +97,11 @@ class ClienteControllerTest {
         when(clienteService.listarCliente(anyLong())).thenReturn(cliente);
         when(clienteService.salvarCliente(any(Cliente.class))).thenReturn(cliente);
 
-        String viewName = clienteController.salvarClientes(cliente);
+        String viewName = clienteController.salvarClientes(cliente, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/clientes");
+        assertThat(redirectAttributes.getFlashAttributes().get("sucesso"))
+                .isEqualTo("Cliente salvo com sucesso.");
         verify(clienteService).listarCliente(1L);
         verify(clienteService).salvarCliente(cliente);
     }
@@ -127,9 +133,22 @@ class ClienteControllerTest {
     void deletarCliente() throws IOException {
         doNothing().when(clienteService).deletarCliente(anyLong());
 
-        String viewName = clienteController.deletarCliente(1L);
+        String viewName = clienteController.deletarCliente(1L, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/clientes");
+        assertThat(redirectAttributes.getFlashAttributes().get("sucesso"))
+                .isEqualTo("Cliente excluído com sucesso.");
         verify(clienteService).deletarCliente(1L);
+    }
+
+    @Test
+    void deletarCliente_comErroAoApagarOsPdfs_deveMostrarMensagemDeErro() throws IOException {
+        doThrow(IOException.class).when(clienteService).deletarCliente(anyLong());
+
+        String viewName = clienteController.deletarCliente(1L, redirectAttributes);
+
+        assertThat(viewName).isEqualTo("redirect:/clientes");
+        assertThat(redirectAttributes.getFlashAttributes().get("erro"))
+                .isEqualTo("Não foi possível excluir o cliente. Tente novamente.");
     }
 }

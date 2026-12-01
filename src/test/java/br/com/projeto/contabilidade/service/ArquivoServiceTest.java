@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.model.Cliente;
 import br.com.projeto.contabilidade.repository.ArquivoRepository;
@@ -115,7 +116,7 @@ class ArquivoServiceTest {
         when(arquivoRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> arquivoService.listarArquivoPorId(1L))
-                .isInstanceOf(NoSuchElementException.class)
+                .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessage("Arquivo não encontrado");
     }
 
@@ -194,6 +195,34 @@ class ArquivoServiceTest {
     }
 
     @Test
+    void salvarArquivo_edicaoSemPdfNovo_deveManterOPdfAtual() throws IOException {
+        Path pdfAtual = tempUploadDir.resolve("atual.pdf");
+        Files.write(pdfAtual, "conteudo atual".getBytes());
+
+        Arquivo salvoNoBanco = new Arquivo();
+        salvoNoBanco.setId(1L);
+        salvoNoBanco.setApelidoArquivo("Apelido antigo");
+        salvoNoBanco.setNomeArquivo("atual.pdf");
+        salvoNoBanco.setCaminhoArquivo(pdfAtual.toString());
+        when(arquivoRepository.findById(1L)).thenReturn(Optional.of(salvoNoBanco));
+
+        Arquivo dadosDoFormulario = new Arquivo();
+        dadosDoFormulario.setId(1L);
+        dadosDoFormulario.setApelidoArquivo("Apelido novo");
+        dadosDoFormulario.setCliente(cliente);
+        MultipartFile semPdf = new MockMultipartFile("file", "", "application/octet-stream", new byte[0]);
+
+        arquivoService.salvarArquivo(semPdf, dadosDoFormulario);
+
+        verify(arquivoRepository).save(salvoNoBanco);
+        assertThat(salvoNoBanco.getApelidoArquivo()).isEqualTo("Apelido novo");
+        assertThat(salvoNoBanco.getCliente()).isEqualTo(cliente);
+        assertThat(salvoNoBanco.getNomeArquivo()).isEqualTo("atual.pdf");
+        assertThat(salvoNoBanco.getCaminhoArquivo()).isEqualTo(pdfAtual.toString());
+        assertThat(pdfAtual).exists();
+    }
+
+    @Test
     @DisplayName("Should throw exception when file is empty")
     void salvarArquivo_arquivoVazio() {
         // arrange
@@ -214,7 +243,7 @@ class ArquivoServiceTest {
 
         assertThatThrownBy(() ->
                 arquivoService.salvarArquivo(mockMultipartFile, arquivo)
-        ).isInstanceOf(RuntimeException.class)
+        ).isInstanceOf(RecursoNaoEncontradoException.class)
         .hasMessage("Arquivo não encontrado");
     }
 
@@ -245,7 +274,7 @@ class ArquivoServiceTest {
         when(arquivoRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> arquivoService.deletarArquivo(999L))
-                .isInstanceOf(RuntimeException.class)
+                .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessage("Arquivo não encontrado");
 
         verify(arquivoRepository).findById(999L);
