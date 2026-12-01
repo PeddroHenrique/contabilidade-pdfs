@@ -47,22 +47,36 @@ public class ArquivoService {
     }
 
     @Transactional
-    public void salvarArquivo(MultipartFile file, Arquivo arquivo) throws IOException {
+    public void salvarArquivo(MultipartFile file, Arquivo dados) throws IOException {
+        boolean temPdfNovo = file != null && !file.isEmpty();
+
+        Arquivo arquivo;
+        if (dados.getId() == null) {
+            if (!temPdfNovo) {
+                throw new IllegalArgumentException("Arquivo não pode ser nulo ou vazio");
+            }
+            arquivo = dados;
+        } else {
+            // edição: parte do registro salvo no banco, e não de campos escondidos do formulário
+            arquivo = listarArquivoPorId(dados.getId());
+            arquivo.setApelidoArquivo(dados.getApelidoArquivo());
+            arquivo.setCliente(dados.getCliente());
+        }
+
+        if (!temPdfNovo) {
+            // só os dados mudaram: o PDF que já estava salvo continua o mesmo
+            arquivoRepository.save(arquivo);
+            return;
+        }
+
+        // um PDF novo substitui o antigo
+        if (arquivo.getCaminhoArquivo() != null) {
+            Files.deleteIfExists(Paths.get(arquivo.getCaminhoArquivo()));
+        }
         // verifica se o diretório existe, se não, cria
         Path uploadPath = Paths.get(uploadDir);
         if (!Files.exists(uploadPath)) {
             Files.createDirectories(uploadPath);
-        }
-
-        if (file == null && arquivo.getId() == null) {
-            throw new RuntimeException("Arquivo não pode ser nulo ou vazio");
-        }
-
-        if (arquivo.getId() != null) {
-            if (!file.isEmpty()) {
-                Arquivo arquivoExistente = listarArquivoPorId(arquivo.getId());
-                Files.deleteIfExists(Paths.get(arquivoExistente.getCaminhoArquivo()));
-            }
         }
 
         // gera um nome único
@@ -73,7 +87,6 @@ public class ArquivoService {
         Files.copy(file.getInputStream(), filePath);
         arquivo.setCaminhoArquivo(filePath.toString());
         arquivo.setNomeArquivo(file.getOriginalFilename());
-
 
         arquivoRepository.save(arquivo);
     }

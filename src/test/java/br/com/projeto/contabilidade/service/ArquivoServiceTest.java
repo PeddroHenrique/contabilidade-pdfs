@@ -195,6 +195,34 @@ class ArquivoServiceTest {
     }
 
     @Test
+    void salvarArquivo_edicaoSemPdfNovo_deveManterOPdfAtual() throws IOException {
+        Path pdfAtual = tempUploadDir.resolve("atual.pdf");
+        Files.write(pdfAtual, "conteudo atual".getBytes());
+
+        Arquivo salvoNoBanco = new Arquivo();
+        salvoNoBanco.setId(1L);
+        salvoNoBanco.setApelidoArquivo("Apelido antigo");
+        salvoNoBanco.setNomeArquivo("atual.pdf");
+        salvoNoBanco.setCaminhoArquivo(pdfAtual.toString());
+        when(arquivoRepository.findById(1L)).thenReturn(Optional.of(salvoNoBanco));
+
+        Arquivo dadosDoFormulario = new Arquivo();
+        dadosDoFormulario.setId(1L);
+        dadosDoFormulario.setApelidoArquivo("Apelido novo");
+        dadosDoFormulario.setCliente(cliente);
+        MultipartFile semPdf = new MockMultipartFile("file", "", "application/octet-stream", new byte[0]);
+
+        arquivoService.salvarArquivo(semPdf, dadosDoFormulario);
+
+        verify(arquivoRepository).save(salvoNoBanco);
+        assertThat(salvoNoBanco.getApelidoArquivo()).isEqualTo("Apelido novo");
+        assertThat(salvoNoBanco.getCliente()).isEqualTo(cliente);
+        assertThat(salvoNoBanco.getNomeArquivo()).isEqualTo("atual.pdf");
+        assertThat(salvoNoBanco.getCaminhoArquivo()).isEqualTo(pdfAtual.toString());
+        assertThat(pdfAtual).exists();
+    }
+
+    @Test
     @DisplayName("Should throw exception when file is empty")
     void salvarArquivo_arquivoVazio() {
         // arrange
