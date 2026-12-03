@@ -1,7 +1,9 @@
 package br.com.projeto.contabilidade.controller;
 
+import br.com.projeto.contabilidade.dto.ClienteForm;
 import br.com.projeto.contabilidade.model.Cliente;
 import br.com.projeto.contabilidade.service.ClienteService;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -9,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,19 +51,19 @@ public class ClienteController {
     }
 
     @GetMapping("/novo")
-    public String formularioClientes(@ModelAttribute("cliente") Cliente cliente) {
+    public String formularioClientes(Model model) {
+        model.addAttribute("cliente", ClienteForm.vazio());
         return "cliente/formulario-cliente";
     }
 
     @PostMapping
-    public String salvarClientes(@ModelAttribute("cliente") Cliente cliente, RedirectAttributes redirectAttributes) {
-        if (cliente.getId() != null) {
-            Cliente clienteExistente = clienteService.listarCliente(cliente.getId());
-            clienteExistente.setNome(cliente.getNome());
-            clienteService.salvarCliente(clienteExistente);
-        } else {
-            clienteService.salvarCliente(cliente);
+    public String criarCliente(@Valid @ModelAttribute("cliente") ClienteForm clienteForm,
+                               BindingResult result,
+                               RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            return "cliente/formulario-cliente";
         }
+        clienteService.criarCliente(clienteForm);
         redirectAttributes.addFlashAttribute("sucesso", "Cliente salvo com sucesso.");
         return "redirect:/clientes";
     }
@@ -69,8 +72,23 @@ public class ClienteController {
     public String editarCliente(@PathVariable("id") Long id,
             Model model) {
         Cliente cliente = clienteService.listarCliente(id);
-        model.addAttribute("cliente", cliente);
+        model.addAttribute("cliente", ClienteForm.de(cliente));
+        model.addAttribute("clienteId", id);
         return "cliente/editar-cliente";
+    }
+
+    @PostMapping("/{id}")
+    public String atualizarCliente(@PathVariable("id") Long id,
+                                 @Valid @ModelAttribute("cliente") ClienteForm form,
+                                 BindingResult result,
+                                 Model model) {
+        if (result.hasErrors()) {
+            model.addAttribute("clienteId", id);
+            return "cliente/editar-cliente";
+        }
+        clienteService.atualizarCliente(id, form);
+        model.addAttribute("sucesso", "Cliente salvo com sucesso.");
+        return "redirect:/clientes";
     }
 
     @GetMapping("/{id}")

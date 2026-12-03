@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.dto.ClienteForm;
 import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.model.Cliente;
@@ -113,27 +114,34 @@ class ClienteServiceTest {
 
     @Test
     @DisplayName("Should save a cliente successfully")
-    void salvarCliente_comSucesso() {
-        // arrange
-        when(clienteRepository.save(cliente)).thenReturn(cliente);
+    void salvarCliente_deveSalvarONomeSemEspaçosNasPontas() {
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation ->
+                invocation.getArgument(0));
 
-        // act
-        Cliente resultado = clienteService.salvarCliente(cliente);
-        // assert
-        assertThat(resultado).isNotNull();
-        assertThat(resultado.getNome()).isEqualTo("Cliente Test");
-        verify(clienteRepository, times(1)).save(cliente);
+        Cliente resultado = clienteService.criarCliente(new ClienteForm("  Maria  "));
+
+        assertThat(resultado.getNome()).isEqualTo("Maria");
+        verify(clienteRepository).save(resultado);
     }
 
     @Test
-    @DisplayName("Should throw an exception if cliente is null")
-    void salvarCliente_clienteNulo() {
-        // arrange
-        when(clienteRepository.save(null)).thenThrow(IllegalArgumentException.class);
+    void atualizarCliente_deveTrocarONomeDoClienteSalvo() {
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(clienteRepository.save(cliente)).thenReturn(cliente);
 
-        // act assert
-        assertThatThrownBy(() -> clienteService.salvarCliente(null))
-                .isInstanceOf(IllegalArgumentException.class);
+        clienteService.atualizarCliente(1L, new ClienteForm("Nome novo"));
+
+        assertThat(cliente.getNome()).isEqualTo("Nome novo");
+        verify(clienteRepository).save(cliente);
+    }
+
+    @Test
+    void atualizarCliente_inexistente_deveLancarExcecao() {
+        when(clienteRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> clienteService.atualizarCliente(999L, new ClienteForm("Nome")))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(clienteRepository, never()).save(any());
     }
 
     @Test

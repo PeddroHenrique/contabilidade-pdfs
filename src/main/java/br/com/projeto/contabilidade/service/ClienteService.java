@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.dto.ClienteForm;
 import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.model.Cliente;
@@ -43,7 +44,15 @@ public class ClienteService {
     }
 
     @Transactional
-    public Cliente salvarCliente(Cliente cliente) {
+    public Cliente criarCliente(ClienteForm clienteForm) {
+        Cliente cliente = new Cliente();
+        cliente.setNome(clienteForm.nome());
+        return clienteRepository.save(cliente);
+    }
+    @Transactional
+    public Cliente atualizarCliente(Long id, ClienteForm clienteForm) {
+        Cliente cliente = listarCliente(id);
+        cliente.setNome(clienteForm.nome());
         return clienteRepository.save(cliente);
     }
 
