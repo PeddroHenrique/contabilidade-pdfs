@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.dto.ArquivoForm;
 import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.model.Cliente;
@@ -34,6 +35,9 @@ class ArquivoServiceTest {
     @Mock
     private ArquivoRepository arquivoRepository;
 
+    @Mock
+    private ClienteService clienteService;
+
     private ArquivoService arquivoService;
     private Cliente cliente;
     private Arquivo arquivo;
@@ -44,13 +48,14 @@ class ArquivoServiceTest {
     void setUp() throws IOException {
 
         cliente = new Cliente();
+        cliente.setId(1L);
         cliente.setNome("Cliente Test");
 
         // Cria um diretório temporário exclusivo para cada teste
         tempUploadDir = Files.createTempDirectory("test-uploads-");
 
         // cria o service com o mock e a pasta temporária
-        arquivoService = new ArquivoService(arquivoRepository, tempUploadDir.toString());
+        arquivoService = new ArquivoService(arquivoRepository, clienteService, tempUploadDir.toString());
 
         // É necessário o caminho do arquivo para que os testes de salvamento funcionem
         arquivo = new Arquivo();
@@ -149,102 +154,78 @@ class ArquivoServiceTest {
     }
 
     @Test
-    @DisplayName("Should save a file successfully")
-    void salvarArquivo_comSucesso() throws IOException {
-        arquivo.setId(null);
+    void criarArquivo_deveGravarOPdfESalvar() throws IOException {
+        when(clienteService.listarCliente(1L)).thenReturn(cliente);
+        when(arquivoRepository.save(any(Arquivo.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // simula a geração de ID
-        when(arquivoRepository.save(arquivo)).thenAnswer(invocation -> {
-            Arquivo saved = invocation.getArgument(0);
-            saved.setId(1L);
-            return saved;
-        });
+        Arquivo resultado = arquivoService.criarArquivo(new ArquivoForm(1L, " Balanço"), mockMultipartFile);
 
-        arquivoService.salvarArquivo(mockMultipartFile, arquivo);
+        verify(arquivoRepository).save(resultado);
+        assertThat(resultado.getApelidoArquivo()).isEqualTo("Balanço");
+        assertThat(resultado.getCliente()).isEqualTo(cliente);
+        assertThat(resultado.getNomeArquivo()).isEqualTo("documento.pdf");
+        assertThat(Paths.get(resultado.getCaminhoArquivo())).exists();
+    }
 
-        verify(arquivoRepository).save(arquivo);
+    @Test
+    void criarArquivo_semPdf_deveLancarExcecao() {
+        when(clienteService.listarCliente(1L)).thenReturn(cliente);
+
+        assertThatThrownBy(() -> arquivoService.criarArquivo(new ArquivoForm(1L, "Balanço"), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Arquivo não pode ser nulo ou vazio");
+        verify(arquivoRepository, never()).save(any());
+    }
+
+    @Test
+    void atualizarArquivo_comPdfNovo_deveTrocarOPdfEApagarOAntigo() throws IOException {
+        Path pdfAntigo = tempUploadDir.resolve("antigo.pdf");
+        Files.write(pdfAntigo, "conteudo antigo".getBytes());
+        arquivo.setCaminhoArquivo(pdfAntigo.toString());
+        when(arquivoRepository.findById(1L)).thenReturn(Optional.of(arquivo));
+        when(clienteService.listarCliente(1L)).thenReturn(cliente);
+        when(arquivoRepository.save(arquivo)).thenReturn(arquivo);
+
+        arquivoService.atualizarArquivo(1L, new ArquivoForm(1L, "Apelido novo"), mockMultipartFile);
+
+        assertThat(pdfAntigo).doesNotExist();
+        assertThat(Paths.get(arquivo.getCaminhoArquivo())).exists();
         assertThat(arquivo.getNomeArquivo()).isEqualTo("documento.pdf");
-        assertThat(arquivo.getCaminhoArquivo()).isNotNull();
+        assertThat(arquivo.getApelidoArquivo()).isEqualTo("Apelido novo");
     }
 
     @Test
-    @DisplayName("Should update an existing file")
-    void salvarArquivo_atualizarArquivoExistente() throws IOException{
-        Path existingFilePath = tempUploadDir.resolve("documento_antigo.pdf");
-        Files.createDirectories(existingFilePath.getParent());
-        Files.write(existingFilePath, "Conteudo antigo".getBytes());
-
-        Arquivo arquivoExistente = new Arquivo();
-        arquivoExistente.setId(1L);
-        arquivoExistente.setCaminhoArquivo(existingFilePath.toString());
-
-        // arrange
-        when(arquivoRepository.findById(1L)).thenReturn(Optional.of(arquivoExistente));
-        when(arquivoRepository.save(any(Arquivo.class))).thenReturn(arquivoExistente);
-
-        // act
-        arquivoService.salvarArquivo(mockMultipartFile, arquivoExistente);
-
-        // assert
-        verify(arquivoRepository).save(arquivoExistente);
-        verify(arquivoRepository).findById(arquivoExistente.getId());
-        assertThat(arquivoExistente.getNomeArquivo()).isEqualTo("documento.pdf");
-        assertThat(arquivoExistente.getCaminhoArquivo()).isNotNull();
-        assertThat(Files.exists(existingFilePath)).isFalse();
-        assertThat(Files.exists(Paths.get(arquivoExistente.getCaminhoArquivo()))).isTrue();
-    }
-
-    @Test
-    void salvarArquivo_edicaoSemPdfNovo_deveManterOPdfAtual() throws IOException {
+    void atualizarArquivo_semPdfNovo_deveManterOPdfAtual() throws IOException {
         Path pdfAtual = tempUploadDir.resolve("atual.pdf");
         Files.write(pdfAtual, "conteudo atual".getBytes());
+        arquivo.setNomeArquivo("atual.pdf");
+        arquivo.setCaminhoArquivo(pdfAtual.toString());
 
-        Arquivo salvoNoBanco = new Arquivo();
-        salvoNoBanco.setId(1L);
-        salvoNoBanco.setApelidoArquivo("Apelido antigo");
-        salvoNoBanco.setNomeArquivo("atual.pdf");
-        salvoNoBanco.setCaminhoArquivo(pdfAtual.toString());
-        when(arquivoRepository.findById(1L)).thenReturn(Optional.of(salvoNoBanco));
+        Cliente outroCliente = new Cliente();
+        outroCliente.setId(2L);
 
-        Arquivo dadosDoFormulario = new Arquivo();
-        dadosDoFormulario.setId(1L);
-        dadosDoFormulario.setApelidoArquivo("Apelido novo");
-        dadosDoFormulario.setCliente(cliente);
+        when(arquivoRepository.findById(1L)).thenReturn(Optional.of(arquivo));
+        when(clienteService.listarCliente(2L)).thenReturn(outroCliente);
+        when(arquivoRepository.save(arquivo)).thenReturn(arquivo);
+        // o navegador manda um arquivo vazio quando nenhum PDF é escolhido
         MultipartFile semPdf = new MockMultipartFile("file", "", "application/octet-stream", new byte[0]);
 
-        arquivoService.salvarArquivo(semPdf, dadosDoFormulario);
+        arquivoService.atualizarArquivo(1L, new ArquivoForm(2L, "Apelido novo"), semPdf);
 
-        verify(arquivoRepository).save(salvoNoBanco);
-        assertThat(salvoNoBanco.getApelidoArquivo()).isEqualTo("Apelido novo");
-        assertThat(salvoNoBanco.getCliente()).isEqualTo(cliente);
-        assertThat(salvoNoBanco.getNomeArquivo()).isEqualTo("atual.pdf");
-        assertThat(salvoNoBanco.getCaminhoArquivo()).isEqualTo(pdfAtual.toString());
+        assertThat(arquivo.getApelidoArquivo()).isEqualTo("Apelido novo");
+        assertThat(arquivo.getCliente()).isEqualTo(outroCliente);
+        assertThat(arquivo.getNomeArquivo()).isEqualTo("atual.pdf");
+        assertThat(arquivo.getCaminhoArquivo()).isEqualTo(pdfAtual.toString());
         assertThat(pdfAtual).exists();
     }
 
     @Test
-    @DisplayName("Should throw exception when file is empty")
-    void salvarArquivo_arquivoVazio() {
-        // arrange
-        mockMultipartFile = null;
-        arquivo.setId(null);
+    void atualizarArquivo_inexistente_deveLancarExcecao() {
+        when(arquivoRepository.findById(999L)).thenReturn(Optional.empty());
 
-        // act and assert
-        assertThatThrownBy(() ->
-                arquivoService.salvarArquivo(mockMultipartFile, arquivo)
-        ).isInstanceOf(RuntimeException.class)
-        .hasMessage("Arquivo não pode ser nulo ou vazio");
-    }
-
-    @Test
-    @DisplayName("Should throw exception when updating non-existing file")
-    void salvarArquivo_arquivoNaoEncontrado() {
-        arquivo.setId(999L);
-
-        assertThatThrownBy(() ->
-                arquivoService.salvarArquivo(mockMultipartFile, arquivo)
-        ).isInstanceOf(RecursoNaoEncontradoException.class)
-        .hasMessage("Arquivo não encontrado");
+        assertThatThrownBy(() -> arquivoService.atualizarArquivo(999L, new ArquivoForm(1L, "Apelido"), mockMultipartFile))
+                .isInstanceOf(RecursoNaoEncontradoException.class)
+                .hasMessage("Arquivo não encontrado");
     }
 
     @Test

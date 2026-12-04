@@ -46,13 +46,13 @@ public class ClienteService {
     @Transactional
     public Cliente criarCliente(ClienteForm clienteForm) {
         Cliente cliente = new Cliente();
-        cliente.setNome(clienteForm.nome());
+        cliente.setNome(clienteForm.nome().trim());
         return clienteRepository.save(cliente);
     }
     @Transactional
     public Cliente atualizarCliente(Long id, ClienteForm clienteForm) {
         Cliente cliente = listarCliente(id);
-        cliente.setNome(clienteForm.nome());
+        cliente.setNome(clienteForm.nome().trim());
         return clienteRepository.save(cliente);
     }
 

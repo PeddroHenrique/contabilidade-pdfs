@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.controller;
 
+import br.com.projeto.contabilidade.dto.ArquivoForm;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.service.ArquivoService;
 import br.com.projeto.contabilidade.service.ClienteService;
@@ -9,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -17,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ContentDisposition;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,17 +70,27 @@ public class ArquivoController {
     }
 
     @GetMapping("/novo")
-    public String formularioArquivos(Arquivo arquivo, Model model) {
+    public String formularioArquivos(Model model) {
+        model.addAttribute("arquivo", ArquivoForm.vazio());
         model.addAttribute("clientes", clienteService.listarClientes());
         return "arquivo/formulario-arquivo";
     }
 
     @PostMapping
-    public String salvarArquivos(@ModelAttribute("arquivo") Arquivo arquivo,
-                                 @RequestParam("file") MultipartFile file,
-                                 RedirectAttributes redirectAttributes) {
+    public String criarArquivo(@Valid @ModelAttribute("arquivo") ArquivoForm form,
+                                BindingResult result,
+                                @RequestParam(value = "file", required = false) MultipartFile file,
+                                Model model,
+                                RedirectAttributes redirectAttributes) {
+        if (file == null || file.isEmpty()) {
+            result.reject("pdf.obrigatorio", "Escolha um arquivo PDF.");
+        }
+        if (result.hasErrors()) {
+            model.addAttribute("clientes", clienteService.listarClientes());
+            return "arquivo/formulario-arquivo";
+        }
         try {
-            arquivoService.salvarArquivo(file, arquivo);
+            arquivoService.criarArquivo(form, file);
             redirectAttributes.addFlashAttribute("sucesso", "Arquivo salvo com sucesso.");
         } catch (IOException e) {
             log.error("Erro ao salvar o arquivo {}", file.getOriginalFilename(), e);
@@ -89,9 +103,30 @@ public class ArquivoController {
     public String editarArquivos(@PathVariable("id") Long id,
                                  Model model) {
         Arquivo arquivo = arquivoService.listarArquivoPorId(id);
-        model.addAttribute("clientes", clienteService.listarClientes());
-        model.addAttribute("arquivo", arquivo);
+        model.addAttribute("arquivo", ArquivoForm.de(arquivo));
+        prepararTelaDeEdicao(arquivo, model);
         return "arquivo/editar-arquivo";
+    }
+
+    @PostMapping("/{id}")
+    public String atualizarArquivo(@PathVariable("id") Long id,
+                                   @Valid @ModelAttribute("arquivo") ArquivoForm form,
+                                   BindingResult result,
+                                   @RequestParam(value = "file", required = false) MultipartFile file,
+                                   Model model,
+                                   RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            prepararTelaDeEdicao(arquivoService.listarArquivoPorId(id), model);
+            return "arquivo/editar-arquivo";
+        }
+        try {
+            arquivoService.atualizarArquivo(id, form, file);
+            redirectAttributes.addFlashAttribute("sucesso", "Arquivo salvo com sucesso.");
+        } catch (IOException e) {
+            log.error("Erro ao atualizar o arquivo de id {}", id, e);
+            redirectAttributes.addFlashAttribute("erro", "Não foi possível salvar o arquivo. Tente Novamente");
+        }
+        return "redirect:/arquivos";
     }
 
     @GetMapping("/{id}")
@@ -131,5 +166,10 @@ public class ArquivoController {
         } else {
             response.sendError(HttpServletResponse.SC_NOT_FOUND, "Arquivo não encontrado");
         }
+    }
+
+    private void prepararTelaDeEdicao(Arquivo arquivoAtual, Model model) {
+        model.addAttribute("arquivoAtual", arquivoAtual);
+        model.addAttribute("clientes", clienteService.listarClientes());
     }
 }

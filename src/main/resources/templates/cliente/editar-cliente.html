@@ -24,7 +24,8 @@
                                     <div class="col-md-12">
                                         <div class="form-group">
                                             <label>Nome do Cliente</label>
-                                            <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid">
+                                            <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid" required>
+                                            <div class="invalid-feedback" th:if="${#fields.hasErrors('nome')}" th:errors="*{nome}"></div>
                                         </div>
                                     </div>
                                 </div>

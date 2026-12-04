@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.controller;
 
+import br.com.projeto.contabilidade.dto.ArquivoForm;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.model.Cliente;
 import br.com.projeto.contabilidade.service.ArquivoService;
@@ -20,6 +21,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.ui.Model;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
@@ -123,56 +126,83 @@ class ArquivoControllerTest {
     }
 
     @Test
-    @DisplayName("Should return the correct page for formularioArquivos")
-    void formularioArquivos() {
+    void formularioArquivos_deveMostrarFormularioVazio() {
         when(clienteService.listarClientes()).thenReturn(clientes);
 
-        String viewName = arquivoController.formularioArquivos(new Arquivo(), model);
+        String viewName = arquivoController.formularioArquivos(model);
 
         assertThat(viewName).isEqualTo("arquivo/formulario-arquivo");
+        verify(model).addAttribute("arquivo", ArquivoForm.vazio());
         verify(model).addAttribute("clientes", clientes);
     }
 
     @Test
-    @DisplayName("Should save without throw any exception")
-    void salvarArquivos_semExcecao() throws IOException {
-        doNothing().when(arquivoService).salvarArquivo(any(MultipartFile.class), any(Arquivo.class));
+    void criarArquivo_comDadosValidos_deveSalvarERedirecionar() throws IOException {
+        ArquivoForm form = new ArquivoForm(1L, "Balanço");
+        BindingResult result = new BeanPropertyBindingResult(form, "arquivo");
+        when(file.isEmpty()).thenReturn(false);
 
-        String viewName = arquivoController.salvarArquivos(arquivo, file, redirectAttributes);
+        String viewName = arquivoController.criarArquivo(form, result, file, model, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/arquivos");
+        verify(arquivoService).criarArquivo(form, file);
         assertThat(redirectAttributes.getFlashAttributes().get("sucesso"))
                 .isEqualTo("Arquivo salvo com sucesso.");
-        verify(arquivoService).salvarArquivo(file, arquivo);
     }
 
     @Test
-    @DisplayName("Should throw an exception")
-    void salvarArquivos_comExcecao() throws IOException {
-        doThrow(new IOException()).when(arquivoService)
-                .salvarArquivo(any(MultipartFile.class), any(Arquivo.class));
+    void criarArquivo_comErroAoGravar_deveMostrarMensagemDeErro() throws IOException {
+        ArquivoForm form = new ArquivoForm(1L, "Balanço");
+        BindingResult result = new BeanPropertyBindingResult(form, "arquivo");
+        when(file.isEmpty()).thenReturn(false);
+        doThrow(new IOException()).when(arquivoService).criarArquivo(form, file);
 
-        String viewName = arquivoController.salvarArquivos(arquivo, file, redirectAttributes);
+        String viewName = arquivoController.criarArquivo(form, result, file, model, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/arquivos");
-        verify(arquivoService, times(1)).salvarArquivo(file, arquivo);
+        assertThat(redirectAttributes.getFlashAttributes()).containsOnlyKeys("erro");
         assertThat(redirectAttributes.getFlashAttributes().get("erro"))
                 .isEqualTo("Não foi possível salvar o arquivo. Tente novamente.");
-
     }
 
     @Test
-    @DisplayName("Should return the correct view for editarArquivos")
-    void editarArquivos() {
+    void criarArquivo_semPdf_deveVoltarParaOFormularioComErro() {
+        ArquivoForm form = new ArquivoForm(1L, "Balanço");
+        BindingResult result = new BeanPropertyBindingResult(form, "arquivo");
+        when(file.isEmpty()).thenReturn(true);
+        when(clienteService.listarClientes()).thenReturn(clientes);
+
+        String viewName = arquivoController.criarArquivo(form, result, file, model, redirectAttributes);
+
+        assertThat(viewName).isEqualTo("arquivo/formulario-arquivo");
+        assertThat(result.getGlobalError().getDefaultMessage()).isEqualTo("Escolha um arquivo PDF.");
+        verify(model).addAttribute("clientes", clientes);
+        verifyNoInteractions(arquivoService);
+    }
+
+    @Test
+    void editarArquivos_deveMostrarFormularioPreenchido() {
+        arquivo.setApelidoArquivo("Balanço");
         when(arquivoService.listarArquivoPorId(anyLong())).thenReturn(arquivo);
         when(clienteService.listarClientes()).thenReturn(clientes);
 
         String viewName = arquivoController.editarArquivos(1L, model);
 
         assertThat(viewName).isEqualTo("arquivo/editar-arquivo");
-        verify(arquivoService).listarArquivoPorId(1L);
+        verify(model).addAttribute("arquivo", new ArquivoForm(1L, "Balanço"));
+        verify(model).addAttribute("arquivoAtual", arquivo);
         verify(model).addAttribute("clientes", clientes);
-        verify(model).addAttribute("arquivo", arquivo);
+    }
+
+    @Test
+    void atualizarArquivo_comDadosValidos_deveSalvarERedirecionar() throws IOException {
+        ArquivoForm form = new ArquivoForm(1L, "Apelido novo");
+        BindingResult result = new BeanPropertyBindingResult(form, "arquivo");
+
+        String viewName = arquivoController.atualizarArquivo(1L, form, result, file, model, redirectAttributes);
+
+        assertThat(viewName).isEqualTo("redirect:/arquivos");
+        verify(arquivoService).atualizarArquivo(1L, form, file);
     }
 
     @Test
