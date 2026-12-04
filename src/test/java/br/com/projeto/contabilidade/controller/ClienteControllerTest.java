@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.controller;
 
+import br.com.projeto.contabilidade.dto.ClienteForm;
 import br.com.projeto.contabilidade.model.Cliente;
 import br.com.projeto.contabilidade.service.ClienteService;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.ui.Model;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 import java.io.IOException;
@@ -72,50 +75,71 @@ class ClienteControllerTest {
 
     @Test
     @DisplayName("Should return the correct view for formularioClientes")
-    void formularioClientes() {
-        String viewName = clienteController.formularioClientes(new Cliente());
+    void formularioClientes_deveMostrarFormularioVazio() {
+        String viewName = clienteController.formularioClientes(model);
 
         assertThat(viewName).isEqualTo("cliente/formulario-cliente");
+        verify(model).addAttribute("cliente", ClienteForm.vazio());
     }
 
     @Test
-    @DisplayName("Should save a new user and redirect")
-    void salvarClientes_comClienteNovo() {
-        Cliente novoCliente = new Cliente();
-        novoCliente.setNome("Novo Cliente");
-        when(clienteService.salvarCliente(any(Cliente.class))).thenReturn(novoCliente);
+    void criarClientes_comDadosValidos_deveSalvarERedirecionar() {
+        ClienteForm form = new ClienteForm("Novo cliente");
+        BindingResult result = new BeanPropertyBindingResult(form, "cliente");
 
-        String viewName = clienteController.salvarClientes(novoCliente, redirectAttributes);
+        String viewName = clienteController.criarCliente(form, result, redirectAttributes);
 
         assertThat(viewName).isEqualTo("redirect:/clientes");
-        verify(clienteService).salvarCliente(novoCliente);
-    }
-
-    @Test
-    @DisplayName("Should save a user that already exist and redirect")
-    void salvarClientes_comClienteExistente() {
-        when(clienteService.listarCliente(anyLong())).thenReturn(cliente);
-        when(clienteService.salvarCliente(any(Cliente.class))).thenReturn(cliente);
-
-        String viewName = clienteController.salvarClientes(cliente, redirectAttributes);
-
-        assertThat(viewName).isEqualTo("redirect:/clientes");
+        verify(clienteService).criarCliente(form);
         assertThat(redirectAttributes.getFlashAttributes().get("sucesso"))
                 .isEqualTo("Cliente salvo com sucesso.");
-        verify(clienteService).listarCliente(1L);
-        verify(clienteService).salvarCliente(cliente);
     }
 
     @Test
-    @DisplayName("Should return the correct view for editarClientes")
-    void editarCliente() {
+    void criarCliente_comErroDeValidacao_deveVoltarParaOFormulario() {
+        ClienteForm form = new ClienteForm("");
+        BindingResult result = new BeanPropertyBindingResult(form, "cliente");
+        result.reject("nome.obrigatorio");
+
+        String viewName = clienteController.criarCliente(form, result, redirectAttributes);
+        assertThat(viewName).isEqualTo("cliente/formulario-cliente");
+        verifyNoInteractions(clienteService);
+    }
+
+    @Test
+    void atualizarCliente_comDadosValidos_deveSalvarERedirecionar() {
+        ClienteForm form = new ClienteForm("Nome novo");
+        BindingResult result = new BeanPropertyBindingResult(form, "cliente");
+
+        String viewName = clienteController.atualizarCliente(1L, form, result, model);
+
+        assertThat(viewName).isEqualTo("redirect:/clientes");
+        verify(clienteService).atualizarCliente(1L, form);
+    }
+
+    @Test
+    void atualizarCliente_ComErroDeValidacao_deveVoltarParaAEdicao() {
+        ClienteForm form = new ClienteForm("");
+        BindingResult result = new BeanPropertyBindingResult(form, "cliente");
+        result.reject("nome.obrigatorio");
+
+        String viewName = clienteController.atualizarCliente(1L, form, result, model);
+
+        assertThat(viewName).isEqualTo("cliente/editar-cliente");
+        verify(model).addAttribute("clienteId", 1L);
+        verifyNoInteractions(clienteService);
+    }
+
+    @Test
+    void editarCliente_deveMostrarFormularioPreenchido() {
         when(clienteService.listarCliente(anyLong())).thenReturn(cliente);
 
         String viewName = clienteController.editarCliente(1L, model);
 
         assertThat(viewName).isEqualTo("cliente/editar-cliente");
-        verify(clienteService).listarCliente(1L);
-        verify(model).addAttribute("cliente", cliente);
+        verify(clienteService).listarCliente(1l);
+        verify(model).addAttribute("cliente", new ClienteForm("Cliente"));
+        verify(model).addAttribute("clienteId", 1L);
     }
 
     @Test

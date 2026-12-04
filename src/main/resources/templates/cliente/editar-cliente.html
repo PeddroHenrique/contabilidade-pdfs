@@ -19,13 +19,13 @@
                             <h4 class="card-title mb-0">Formulário de Upload de Cliente</h4>
                         </div>
                         <div class="card-body">
-                            <form th:object="${cliente}" th:action="@{/clientes}" method="POST">
-                                <input type="hidden" th:field="*{id}" />
+                            <form th:object="${cliente}" th:action="@{/clientes/{id}(id=${clienteId})}" method="POST">
                                 <div class="row">
                                     <div class="col-md-12">
                                         <div class="form-group">
                                             <label>Nome do Cliente</label>
-                                            <input type="text" class="form-control" th:field="*{nome}">
+                                            <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid" required>
+                                            <div class="invalid-feedback" th:if="${#fields.hasErrors('nome')}" th:errors="*{nome}"></div>
                                         </div>
                                     </div>
                                 </div>

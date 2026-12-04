@@ -1,5 +1,6 @@
 package br.com.projeto.contabilidade.service;
 
+import br.com.projeto.contabilidade.dto.ArquivoForm;
 import br.com.projeto.contabilidade.exception.RecursoNaoEncontradoException;
 import br.com.projeto.contabilidade.model.Arquivo;
 import br.com.projeto.contabilidade.repository.ArquivoRepository;
@@ -20,12 +21,14 @@ import org.springframework.web.multipart.MultipartFile;
 public class ArquivoService {
 
     private final String uploadDir;
-
     private final ArquivoRepository arquivoRepository;
+    private final ClienteService clienteService;
 
     public ArquivoService(ArquivoRepository arquivoRepository,
+                          ClienteService clienteService,
                           @Value("${app.upload-dir}") String uploadDir) {
         this.arquivoRepository = arquivoRepository;
+        this.clienteService = clienteService;
         this.uploadDir = uploadDir;
     }
 
@@ -47,48 +50,45 @@ public class ArquivoService {
     }
 
     @Transactional
-    public void salvarArquivo(MultipartFile file, Arquivo dados) throws IOException {
-        boolean temPdfNovo = file != null && !file.isEmpty();
+    public Arquivo criarArquivo(ArquivoForm form, MultipartFile pdf) throws IOException {
+        Arquivo arquivo = new Arquivo();
+        preencher(arquivo, form);
+        gravarPdf(arquivo, pdf);
+        return arquivoRepository.save(arquivo);
+    }
 
-        Arquivo arquivo;
-        if (dados.getId() == null) {
-            if (!temPdfNovo) {
-                throw new IllegalArgumentException("Arquivo não pode ser nulo ou vazio");
-            }
-            arquivo = dados;
-        } else {
-            // edição: parte do registro salvo no banco, e não de campos escondidos do formulário
-            arquivo = listarArquivoPorId(dados.getId());
-            arquivo.setApelidoArquivo(dados.getApelidoArquivo());
-            arquivo.setCliente(dados.getCliente());
+    @Transactional
+    public Arquivo atualizarArquivo(Long id, ArquivoForm form,MultipartFile pdf) throws IOException {
+        Arquivo arquivo = listarArquivoPorId(id);
+        preencher(arquivo, form);
+
+        if (pdf != null && !pdf.isEmpty()) {
+            String caminhoAntigo = arquivo.getCaminhoArquivo();
+            gravarPdf(arquivo, pdf);
+            Files.deleteIfExists(Paths.get(caminhoAntigo));
+        }
+        return arquivoRepository.save(arquivo);
+    }
+
+    private void preencher(Arquivo arquivo, ArquivoForm form) {
+        arquivo.setApelidoArquivo(form.apelidoArquivo().trim());
+        arquivo.setCliente(clienteService.listarCliente(form.clienteId()));
+    }
+
+    private void gravarPdf(Arquivo arquivo, MultipartFile pdf) throws IOException {
+        if (pdf == null || pdf.isEmpty()) {
+            throw new IllegalArgumentException("Arquivo não pode ser nulo ou vazio");
         }
 
-        if (!temPdfNovo) {
-            // só os dados mudaram: o PDF que já estava salvo continua o mesmo
-            arquivoRepository.save(arquivo);
-            return;
-        }
-
-        // um PDF novo substitui o antigo
-        if (arquivo.getCaminhoArquivo() != null) {
-            Files.deleteIfExists(Paths.get(arquivo.getCaminhoArquivo()));
-        }
-        // verifica se o diretório existe, se não, cria
         Path uploadPath = Paths.get(uploadDir);
-        if (!Files.exists(uploadPath)) {
-            Files.createDirectories(uploadPath);
-        }
+        Files.createDirectories(uploadPath);
 
-        // gera um nome único
-        String nomeArquivo = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+        String nomeArquivo = System.currentTimeMillis() + "_" + pdf.getOriginalFilename();
         Path filePath = uploadPath.resolve(nomeArquivo);
 
-        // salva o arquivo no diretório
-        Files.copy(file.getInputStream(), filePath);
+        Files.copy(pdf.getInputStream(), filePath);
         arquivo.setCaminhoArquivo(filePath.toString());
-        arquivo.setNomeArquivo(file.getOriginalFilename());
-
-        arquivoRepository.save(arquivo);
+        arquivo.setNomeArquivo(pdf.getOriginalFilename());
     }
 
     @Transactional

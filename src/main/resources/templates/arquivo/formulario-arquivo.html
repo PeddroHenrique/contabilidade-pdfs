@@ -48,18 +48,21 @@
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
-                                            <label for="clientes">Clientes</label>
-                                            <select class="form-control" id="clientes" th:field="*{cliente}" required>
+                                            <label for="clienteId">Cliente</label>
+                                            <select class="form-control" th:field="*{clienteId}" th:errorclass="is-invalid" required>
+                                                <option value="">Selecione um cliente</option>
                                                 <option th:each="cliente : ${clientes}"
                                                         th:value="${cliente.id}"
                                                         th:text="${cliente.nome}"></option>
                                             </select>
+                                            <div class="invalid-feedback" th:if="${#fields.hasErrors('clienteId')}" th:errors="*{clienteId}"></div>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label for="apelidoArquivo">Apelido do Arquivo</label>
-                                            <input type="text" class="form-control" id="apelidoArquivo" th:field="*{apelidoArquivo}" required>
+                                            <input type="text" class="form-control" th:field="*{apelidoArquivo}" th:errorclass="is-invalid" required>
+                                            <div class="invalid-feedback" th:if="${#fields.hasErrors('apelidoArquivo')}" th:errors="*{apelidoArquivo}"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -72,6 +75,7 @@
                                             <i class="mdi mdi-upload"></i> Escolher Arquivo
                                         </label>
                                     </div>
+                                    <div class="text-danger mt-2" th:each="erro : ${#fields.globalErrors()}" th:text="${erro}"></div>
                                 </div>
                                 <div class="row mt-3">
                                     <div class="col-md-6">

@@ -44,31 +44,31 @@
                             <h4 class="card-title mb-0">Formulário de Upload de Arquivo</h4>
                         </div>
                         <div class="card-body">
-                            <form th:object="${arquivo}" th:action="@{/arquivos}" enctype="multipart/form-data" method="POST">
-                                <input type="hidden" name="id" th:value="${arquivo.id}">
+                            <form th:object="${arquivo}" th:action="@{/arquivos/{id}(id=${arquivoAtual.id})}" enctype="multipart/form-data" method="POST">
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label for="clientes">Clientes</label>
-                                            <select class="form-control" id="clientes" th:field="*{cliente}">
+                                            <select class="form-control" th:field="*{clienteId}" th:errorclass="is-invalid">
                                                 <option th:each="cliente : ${clientes}"
                                                         th:value="${cliente.id}"
-                                                        th:selected="(${cliente.id} == ${arquivo.cliente.id})"
                                                         th:text="${cliente.nome}"
                                                         required></option>
                                             </select>
+                                            <div class="invalid-feedback" th:if="${#fields.hasErrors('clienteId')}" th:errors="*{clienteId}"></div>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label for="apelidoArquivo">Apelido do Arquivo</label>
-                                            <input type="text" class="form-control" id="apelidoArquivo" name="apelidoArquivo" th:field="*{apelidoArquivo}" required>
+                                            <input type="text" class="form-control" th:field="*{apelidoArquivo}" th:errorclass="is-invalid" required>
+                                            <div class="invalid-feedback" th:if="${#fields.hasErrors('apelidoArquivo')}" th:errors="*{apelidoArquivo}"></div>
                                         </div>
                                     </div>
                                 </div>
                                 <div class="form-group mt-3">
                                     <label for="file">Arquivo escolhido: </label>
-                                    <label th:text="*{nomeArquivo}"></label>
+                                    <label th:text="${arquivoAtual.nomeArquivo}"></label>
                                     <div>
                                         <input type="file" class="custom-file-input" id="file" accept="application/pdf" name="file">
 
